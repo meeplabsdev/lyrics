@@ -51,13 +51,24 @@ impl Playback {
 
     pub fn set_playing(&mut self, playing: bool) -> Result<()> {
         let mut s = self.0.lock().map_err(|_| anyhow!("failed to lock inner"))?;
+
+        if s.playing && !playing {
+            let now = Utc::now();
+            let elapsed = now
+                .signed_duration_since(s.anchor)
+                .num_milliseconds()
+                .max(0) as u32
+                + s.anchor_ms;
+
+            s.anchor_ms = elapsed;
+            s.anchor = now;
+        } else if !s.playing && playing {
+            s.anchor = Utc::now();
+        }
+
         s.playing = playing;
 
         Ok(())
-    }
-
-    pub fn length(&self) -> u32 {
-        self.0.lock().map(|s| s.length_ms).unwrap_or(1)
     }
 
     pub fn progress(&self) -> u32 {
@@ -75,6 +86,14 @@ impl Playback {
                 }
             })
             .unwrap_or(0)
+    }
+
+    pub fn length(&self) -> u32 {
+        self.0.lock().map(|s| s.length_ms).unwrap_or(1)
+    }
+
+    pub fn playing(&self) -> bool {
+        self.0.lock().map(|s| s.playing).unwrap_or(false)
     }
 
     pub fn progress_f32(&self) -> f32 {
