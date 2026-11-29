@@ -105,9 +105,11 @@ impl Logic {
                 }
                 event = spotify_state.wait_event().fuse() => {
                     match event? {
-                        SpotifyEvent::ClusterUpdate { image_url, title, artist, year, length, progress, playing } => {
+                        SpotifyEvent::ClusterUpdate { image_url, title, artist, year, length, progress, playing, shuffle, repeat } => {
                             self.ui_state.sync_progress(progress)?;
                             self.ui_state.sync_playing(playing)?;
+                            self.ui_state.sync_shuffle(shuffle)?;
+                            self.ui_state.sync_repeat(repeat)?;
 
                             self.ui_state
                                 .set_track(title, artist, year, length)?;

@@ -228,7 +228,7 @@ impl Spotify {
             return Err(anyhow!("command before connection established"));
         };
 
-        let res = self
+        let _ = self
             .client
             .post(format!(
                 "{}connect-state/v1/player/command/from/{}/to/{}",

@@ -1,4 +1,4 @@
-use crate::logic::spotify::Spotify;
+use crate::{logic::spotify::Spotify, ui::artwork_controls::RepeatMode};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Datelike};
 use librespot_protocol::connect::{Cluster, ClusterUpdate};
@@ -15,6 +15,8 @@ pub enum SpotifyEvent {
         length: u32,
         progress: u32,
         playing: bool,
+        shuffle: bool,
+        repeat: RepeatMode,
     },
 }
 
@@ -38,6 +40,7 @@ impl SpotifyState {
     pub async fn set_cluster(&self, cluster: Cluster) -> Result<()> {
         let player_state = cluster.clone().player_state;
         let metadata = &player_state.track.metadata;
+        let options = &player_state.options;
 
         let image_id = metadata
             .get("image_url")
@@ -73,6 +76,14 @@ impl SpotifyState {
 
         let playing = !player_state.is_paused;
 
+        let shuffle = options.shuffling_context;
+
+        let repeat = match (options.repeating_context, options.repeating_track) {
+            (false, false) => RepeatMode::Off,
+            (_, true) => RepeatMode::One,
+            (true, _) => RepeatMode::All,
+        };
+
         self.tx.send(SpotifyEvent::ClusterUpdate {
             image_url: format!("https://i.scdn.co/image/{image_id}"),
             title,
@@ -81,6 +92,8 @@ impl SpotifyState {
             length,
             progress,
             playing,
+            shuffle,
+            repeat,
         })?;
 
         Ok(())
