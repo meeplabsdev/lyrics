@@ -219,8 +219,17 @@ fn main() -> eframe::Result {
             egui_extras::install_image_loaders(&cc.egui_ctx);
 
             cc.egui_ctx.add_font(FontInsert::new(
+                "lyricslight",
+                FontData::from_static(include_bytes!("../assets/LyricsFont-Light.otf")),
+                vec![InsertFontFamily {
+                    family: FontFamily::Name("lyricslight".into()),
+                    priority: FontPriority::Highest,
+                }],
+            ));
+
+            cc.egui_ctx.add_font(FontInsert::new(
                 "lyricsregular",
-                FontData::from_static(include_bytes!("../assets/LyricsRegular.ttf")),
+                FontData::from_static(include_bytes!("../assets/LyricsFont-Regular.otf")),
                 vec![InsertFontFamily {
                     family: FontFamily::Name("lyricsregular".into()),
                     priority: FontPriority::Highest,
@@ -229,7 +238,7 @@ fn main() -> eframe::Result {
 
             cc.egui_ctx.add_font(FontInsert::new(
                 "lyricsmedium",
-                FontData::from_static(include_bytes!("../assets/LyricsMedium.ttf")),
+                FontData::from_static(include_bytes!("../assets/LyricsFont-Medium.otf")),
                 vec![InsertFontFamily {
                     family: FontFamily::Name("lyricsmedium".into()),
                     priority: FontPriority::Highest,
@@ -238,7 +247,7 @@ fn main() -> eframe::Result {
 
             cc.egui_ctx.add_font(FontInsert::new(
                 "lyricssemibold",
-                FontData::from_static(include_bytes!("../assets/LyricsSemibold.ttf")),
+                FontData::from_static(include_bytes!("../assets/LyricsFont-Semibold.otf")),
                 vec![InsertFontFamily {
                     family: FontFamily::Name("lyricssemibold".into()),
                     priority: FontPriority::Highest,
@@ -247,7 +256,7 @@ fn main() -> eframe::Result {
 
             cc.egui_ctx.add_font(FontInsert::new(
                 "lyricsbold",
-                FontData::from_static(include_bytes!("../assets/LyricsBold.ttf")),
+                FontData::from_static(include_bytes!("../assets/LyricsFont-Bold.otf")),
                 vec![InsertFontFamily {
                     family: FontFamily::Name("lyricsbold".into()),
                     priority: FontPriority::Highest,
