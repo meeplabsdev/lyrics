@@ -22,7 +22,8 @@ use reqwest::{
     Client,
     header::{AUTHORIZATION, CONTENT_TYPE},
 };
-use serde_json::Value;
+use serde::Serialize;
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use tokio::{net::TcpStream, sync::Mutex};
 use tokio_tungstenite::{
@@ -50,6 +51,7 @@ pub struct Spotify {
     connection: Option<String>,
     stream: Option<Mutex<SplitStream<WebSocketStream<MaybeTlsStream<TcpStream>>>>>,
     sink: Option<Mutex<SplitSink<WebSocketStream<MaybeTlsStream<TcpStream>>, TMessage>>>,
+    active_device_id: Mutex<String>,
 }
 
 impl Spotify {
@@ -65,6 +67,7 @@ impl Spotify {
             connection: None,
             stream: None,
             sink: None,
+            active_device_id: Mutex::new(String::new()),
         };
 
         this.init_dealer_socket().await?;
@@ -74,39 +77,63 @@ impl Spotify {
     }
 
     pub async fn set_progress(&self, progress: u32) -> Result<()> {
-        paris::warn!("TODO: set_progress");
-
-        Ok(())
+        self.command(&json!({
+            "endpoint": "seek_to",
+            "value": progress
+        }))
+        .await
     }
 
     pub async fn set_playing(&self, playing: bool) -> Result<()> {
-        paris::warn!("TODO: set_playing");
-
-        Ok(())
+        self.command(&json!({
+            "endpoint": match playing {
+                true => "resume",
+                false => "pause"
+            }
+        }))
+        .await
     }
 
     pub async fn set_shuffle(&self, shuffle: bool) -> Result<()> {
-        paris::warn!("TODO: set_shuffle");
-
-        Ok(())
+        self.command(&json!({
+            "endpoint": "set_shuffling_context",
+            "value": shuffle
+        }))
+        .await
     }
 
     pub async fn set_repeat(&self, repeat: RepeatMode) -> Result<()> {
-        paris::warn!("TODO: set_repeat");
+        let (repeat_all, repeat_one) = match repeat {
+            RepeatMode::Off => (false, false),
+            RepeatMode::All => (true, false),
+            RepeatMode::One => (false, true),
+        };
 
-        Ok(())
+        self.command(&json!({
+            "endpoint": "set_repeating_context",
+            "value": repeat_all
+        }))
+        .await?;
+
+        self.command(&json!({
+            "endpoint": "set_repeating_track",
+            "value": repeat_one
+        }))
+        .await
     }
 
     pub async fn next_track(&self) -> Result<()> {
-        paris::warn!("TODO: next_track");
-
-        Ok(())
+        self.command(&json!({
+            "endpoint": "skip_next"
+        }))
+        .await
     }
 
     pub async fn prev_track(&self) -> Result<()> {
-        paris::warn!("TODO: prev_track");
-
-        Ok(())
+        self.command(&json!({
+            "endpoint": "skip_prev"
+        }))
+        .await
     }
 
     pub async fn fetch_track(&self, id: String) -> Result<Track> {
@@ -160,6 +187,9 @@ impl Spotify {
                 for payload in payloads {
                     let bytes = BASE64_STANDARD.decode(payload)?;
                     let update = ClusterUpdate::parse_from_bytes(&bytes)?;
+
+                    let mut adi = self.active_device_id.lock().await;
+                    *adi = update.cluster.active_device_id.clone();
                     state.update_cluster(update).await?;
                 }
             }
@@ -180,6 +210,38 @@ impl Spotify {
             .await
             .send(TMessage::Text("{\"type\":\"ping\"}".into()))
             .await?;
+
+        Ok(())
+    }
+
+    async fn command<T: Serialize + ?Sized>(&self, command: &T) -> Result<()> {
+        let Some(ref connection_id) = self.connection else {
+            return Err(anyhow!("command before connection established"));
+        };
+
+        let res = self
+            .client
+            .post(format!(
+                "{}connect-state/v1/player/command/from/{}/to/{}",
+                self.apresolve
+                    .spclient()
+                    .context("no available spclient")?
+                    .as_str(),
+                self.device_id,
+                self.active_device_id.lock().await
+            ))
+            .header(
+                AUTHORIZATION,
+                format!("{} {}", self.token.token_type, self.token.access_token),
+            )
+            .header("X-Spotify-Connection-Id", connection_id)
+            .header(CONTENT_TYPE, "application/protobuf")
+            .json(&json!({
+                "command": command
+            }))
+            .send()
+            .await?
+            .error_for_status()?;
 
         Ok(())
     }
@@ -263,6 +325,10 @@ impl Spotify {
             .await?
             .error_for_status()?;
 
-        Ok(Cluster::parse_from_bytes(&res.bytes().await?)?)
+        let cluster = Cluster::parse_from_bytes(&res.bytes().await?)?;
+        let mut adi = self.active_device_id.lock().await;
+        *adi = cluster.active_device_id.clone();
+
+        Ok(cluster)
     }
 }
