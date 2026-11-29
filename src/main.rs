@@ -71,7 +71,7 @@ impl LyricsApp {
             qr_instructions: QrInstructions::new(),
             artwork: Artwork::new(),
             controls: Controls::new(state.clone(), playback.clone()),
-            artwork_controls: ArtworkControls::new(state.clone()),
+            artwork_controls: ArtworkControls::new(state.clone(), playback.clone()),
             title: Title::new(),
             artist: Artist::new(),
             lyrics: Lyrics::new(playback.clone()),
@@ -142,7 +142,6 @@ impl Inner {
                 self.lyrics.set_lyrics(lyrics);
             }
             UIEvent::PlayingSync { playing } => {
-                self.artwork_controls.set_playing(playing);
                 self.playback.set_playing(playing)?;
             }
             UIEvent::ShuffleSync { shuffle } => {

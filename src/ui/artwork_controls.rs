@@ -1,4 +1,4 @@
-use crate::{colour::Colour, state::UIState};
+use crate::{colour::Colour, playback::Playback, state::UIState};
 use eframe::egui::{Image, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, Widget, include_image};
 
 #[derive(Debug, Clone, Copy)]
@@ -10,23 +10,19 @@ pub enum RepeatMode {
 
 pub struct ArtworkControls {
     state: UIState,
-    playing: bool,
+    playback: Playback,
     shuffle: bool,
     repeat: RepeatMode,
 }
 
 impl ArtworkControls {
-    pub fn new(state: UIState) -> Self {
+    pub fn new(state: UIState, playback: Playback) -> Self {
         Self {
             state,
-            playing: false,
+            playback,
             shuffle: true,
             repeat: RepeatMode::All,
         }
-    }
-
-    pub fn set_playing(&mut self, playing: bool) {
-        self.playing = playing;
     }
 
     pub fn set_shuffle(&mut self, shuffle: bool) {
@@ -53,8 +49,9 @@ impl Widget for &mut ArtworkControls {
                 && pos.y > rect.bottom() - (rect.height() / 15.0) - (rect.height() / 20.0)
                 && pos.y < rect.bottom() - (rect.height() / 15.0) + (rect.height() / 20.0)
             {
-                let _ = self.state.set_playing(!self.playing);
-                self.playing = !self.playing;
+                let new_playing = !self.playback.playing();
+                let _ = self.state.set_playing(new_playing);
+                let _ = self.playback.set_playing(new_playing);
                 response.mark_changed();
             }
 
@@ -137,7 +134,7 @@ impl Widget for &mut ArtworkControls {
             StrokeKind::Outside,
         );
 
-        if self.playing {
+        if self.playback.playing() {
             Image::new(include_image!("../../assets/pause.svg"))
                 .tint(Colour::STRONG)
                 .paint_at(
