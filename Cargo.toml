@@ -7,6 +7,7 @@ edition = "2024"
 anyhow = "1.0.104"
 base64 = "0.23.1"
 bytemuck = "1.25.2"
+cacache = { version = "13.1.0", default-features = false, features = ["mmap", "tokio-runtime"] }
 chrono = { version = "0.4.45", features = ["serde"] }
 color-thief = "0.2.2"
 eframe = "0.35.0"

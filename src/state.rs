@@ -153,34 +153,33 @@ impl UIState {
     }
 
     pub async fn set_artwork(&mut self, uri: impl Into<String>) -> Result<()> {
-        // TODO: cache
         let uri = uri.into();
+        let (size, pixels, colours) = match cacache::read("./artcache", &uri).await {
+            Ok(b) => rmp_serde::from_slice(&b)?,
+            Err(_) => {
+                let resp = reqwest::get(&uri).await?.error_for_status()?;
+                let bytes = resp.bytes().await?;
 
-        let resp = reqwest::get(&uri).await?.error_for_status()?;
-        let bytes = resp.bytes().await?;
+                let image = image::load_from_memory(&bytes)?;
+                let rgba = image.to_rgba8();
 
-        let image = image::load_from_memory(&bytes)?;
-        let rgba = image.to_rgba8();
+                let size = [image.width() as usize, image.height() as usize];
+                let pixels = rgba.into_raw();
 
-        let size = [image.width() as usize, image.height() as usize];
-        let pixels = rgba.into_raw();
-        let image = ColorImage::from_rgba_unmultiplied(size, &pixels);
+                let colours = color_thief::get_palette(&pixels, ColorFormat::Rgba, 1, 3)?
+                    .into_iter()
+                    .map(Into::into)
+                    .collect();
 
-        let colours = color_thief::get_palette(
-            &image
-                .pixels
-                .iter()
-                .flat_map(|a| a.to_array())
-                .collect::<Vec<u8>>(),
-            ColorFormat::Rgba,
-            1,
-            3,
-        )?
-        .into_iter()
-        .map(Into::into)
-        .collect();
+                let data = (size, pixels, colours);
+                cacache::write("./artcache", &uri, rmp_serde::to_vec(&data)?).await?;
+
+                data
+            }
+        };
 
         paris::log!("Set artwork to {uri}");
+        let image = ColorImage::from_rgba_unmultiplied(size, &pixels);
         self.tx.send(UIEvent::ArtworkChanged {
             name: uri,
             image,

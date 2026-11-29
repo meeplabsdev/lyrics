@@ -1,7 +1,7 @@
 use eframe::egui::Color32;
 use rgb::{Rgb, Rgba};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy)]
 pub struct Colour {
     r: u8,
     g: u8,

@@ -141,24 +141,33 @@ impl Spotify {
             return Err(anyhow!("create_device before connection established"));
         };
 
-        // TODO: cache
-        let res = self
-            .client
-            .get(format!(
-                "https://spclient.wg.spotify.com/metadata/4/track/{}",
-                spotify_id_to_gid(&id)?
-            ))
-            .header(
-                AUTHORIZATION,
-                format!("{} {}", self.token.token_type, self.token.access_token),
-            )
-            .header("X-Spotify-Connection-Id", connection_id)
-            .header(CONTENT_TYPE, "application/protobuf")
-            .send()
-            .await?
-            .error_for_status()?;
+        let bytes = match cacache::read("./trackcache", &id).await {
+            Ok(b) => b,
+            Err(_) => {
+                let res = self
+                    .client
+                    .get(format!(
+                        "https://spclient.wg.spotify.com/metadata/4/track/{}",
+                        spotify_id_to_gid(&id)?
+                    ))
+                    .header(
+                        AUTHORIZATION,
+                        format!("{} {}", self.token.token_type, self.token.access_token),
+                    )
+                    .header("X-Spotify-Connection-Id", connection_id)
+                    .header(CONTENT_TYPE, "application/protobuf")
+                    .send()
+                    .await?
+                    .error_for_status()?;
 
-        Ok(Track::parse_from_bytes(&res.bytes().await?)?)
+                let data = res.bytes().await?.to_vec();
+                cacache::write("./trackcache", &id, &data).await?;
+
+                data
+            }
+        };
+
+        Ok(Track::parse_from_bytes(&bytes)?)
     }
 
     pub async fn _next_msg(&self) -> Result<String> {
